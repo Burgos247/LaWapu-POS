@@ -2,11 +2,13 @@
 
 // React/Next
 import { useEffect, useState } from 'react'
+import Link from 'next/link'
 
 // Components
-import { Flex, Heading, Text, Divider, Card } from '@/components/UI'
+import { Flex, Heading, Text, Divider, Card, Icon } from '@/components/UI'
 import Container from '@/components/Layout/Container'
 import Navbar from '@/components/Layout/Navbar'
+import { MenuIcon } from '@bitcoin-design/bitcoin-icons-react/filled'
 
 // Contexts and Hooks
 import { useProxy } from '@/context/Proxy'
@@ -70,6 +72,24 @@ export default function Page() {
               />
             </Flex>
           )}
+
+          <Divider y={8} />
+
+          <Flex gap={8}>
+            <Card>
+              <Link href="/admin/catalog">
+                <Icon>
+                  <MenuIcon />
+                </Icon>
+                <Flex direction="column" gap={4}>
+                  <Heading as="h5">Catálogo</Heading>
+                  <Text size="small">
+                    Crear y editar menús, categorías y productos.
+                  </Text>
+                </Flex>
+              </Link>
+            </Card>
+          </Flex>
         </Flex>
         <Divider y={24} />
       </Container>
