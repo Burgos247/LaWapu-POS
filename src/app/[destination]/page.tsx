@@ -12,6 +12,7 @@ import { useRouter } from 'next/navigation'
 import { useLN } from '@/context/LN'
 import { useProxy } from '@/context/Proxy'
 import { useOrder } from '@/context/Order'
+import { useCatalog } from '@/hooks/useCatalog'
 
 // Utils
 import { fetchLNURL } from '@/lib/utils'
@@ -37,6 +38,7 @@ export default function Page() {
   const { clear: clearOrder } = useOrder()
   const { enableProxy, isEnabled: isProxyEnabled } = useProxy()
   const { setDestinationLUD06 } = useContext(LaWalletContext)
+  const { menus } = useCatalog()
 
   const removeStoredDestination = useCallback(() => {
     setStoredDestination('')
@@ -110,87 +112,21 @@ export default function Page() {
                   ❌
                 </span>
               </Heading>
-              {/* TODO: Add Optional bar */}
-              {destinationName === 'barra@lacrypta.ar' && (
-                <Flex gap={8}>
+              {menus.map(menu => (
+                <Flex key={menu.id} gap={8}>
                   <Card>
-                    <Link href="/cart/barra">
+                    <Link href={`/cart/${encodeURIComponent(menu.id)}`}>
                       <Icon>
                         <MenuIcon />
                       </Icon>
                       <Flex direction="column" gap={4}>
-                        <Heading as="h5">Barra</Heading>
-                        <Text size="small">Barra.</Text>
+                        <Heading as="h5">{menu.name}</Heading>
+                        <Text size="small">{menu.name}</Text>
                       </Flex>
                     </Link>
                   </Card>
                 </Flex>
-              )}
-              {/* TODO: Add Optional merch */}
-              {destinationName === 'merch@lacrypta.ar' && (
-                <Flex gap={8}>
-                  <Card>
-                    <Link href="/cart/merch">
-                      <Icon>
-                        <MenuIcon />
-                      </Icon>
-                      <Flex direction="column" gap={4}>
-                        <Heading as="h5">Merch</Heading>
-                        <Text size="small">Merch Shop.</Text>
-                      </Flex>
-                    </Link>
-                  </Card>
-                </Flex>
-              )}
-              {/* TODO: Add Optional food */}
-              {destinationName === 'comida@lacrypta.ar' && (
-                <Flex gap={8}>
-                  <Card>
-                    <Link href="/cart/comida">
-                      <Icon>
-                        <MenuIcon />
-                      </Icon>
-                      <Flex direction="column" gap={4}>
-                        <Heading as="h5">Comida</Heading>
-                        <Text size="small">Comida.</Text>
-                      </Flex>
-                    </Link>
-                  </Card>
-                </Flex>
-              )}
-              {/* TODO: Add Optional bitnaria */}
-              {destinationName === 'bitnaria@lacrypta.ar' && (
-                <Flex gap={8}>
-                  <Card>
-                    <Link href="/cart/bitnaria">
-                      <Icon>
-                        <MenuIcon />
-                      </Icon>
-                      <Flex direction="column" gap={4}>
-                        <Heading as="h5">Bitnaria</Heading>
-                        <Text size="small">Bitnaria.</Text>
-                      </Flex>
-                    </Link>
-                  </Card>
-                </Flex>
-              )}
-
-              {/* TODO: Add Optional bitnaria */}
-              {destinationName === 'cafe@lacrypta.ar' && (
-                <Flex gap={8}>
-                  <Card>
-                    <Link href="/cart/cafe">
-                      <Icon>
-                        <MenuIcon />
-                      </Icon>
-                      <Flex direction="column" gap={4}>
-                        <Heading as="h5">Cafe</Heading>
-                        <Text size="small">Cafe.</Text>
-                      </Flex>
-                    </Link>
-                  </Card>
-                </Flex>
-              )}
+              ))}
 
               <Flex gap={8}>
                 <Card>

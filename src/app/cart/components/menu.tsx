@@ -1,17 +1,18 @@
 'use client'
 
 // React/Next
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 
 // Hooks
-import { useLN } from '@/context/LN'
 import { useOrder } from '@/context/Order'
 import { useNostr } from '@/context/Nostr'
 import useCurrencyConverter from '@/hooks/useCurrencyConverter'
+import { useCatalog } from '@/hooks/useCatalog'
 
 // Types
 import { ProductData } from '@/types/product'
+import { CatalogProduct } from '@/types/catalog'
 
 // Components
 import { TrashIcon } from '@bitcoin-design/bitcoin-icons-react/filled'
@@ -28,22 +29,23 @@ import Container from '@/components/Layout/Container'
 import FooterCart from '@/components/Layout/FooterCart'
 import Navbar from '@/components/Layout/Navbar'
 
-// MOCK
-import categories from '@/constants/categories.json'
-
 // Style
 import theme from '@/styles/theme'
-import { aggregateProducts, fetchLNURL } from '@/lib/utils'
+import { aggregateProducts } from '@/lib/utils'
 
 interface MenuProps {
-  name?: string
-  title?: string
+  menuId: string
 }
 
-export default function Menu({
-  name: pageName = 'coffee',
-  title: pageTitle = 'Carrito de Café'
-}: MenuProps) {
+const toProductData = (product: CatalogProduct): ProductData => ({
+  id: product.id,
+  category_id: product.category_id,
+  name: product.name,
+  description: product.description,
+  price: product.price
+})
+
+export default function Menu({ menuId }: MenuProps) {
   // Hooks
   const {
     amount,
@@ -56,11 +58,28 @@ export default function Menu({
   const { publish } = useNostr()
   const router = useRouter()
   const { convertCurrency } = useCurrencyConverter()
+  const { getMenu, getProductsByMenu, categories } = useCatalog()
 
-  const [menuProducts, setMenuProducts] = useState<ProductData[]>([])
-  const [groupedProducts, setGroupedProducts] = useState<{
-    [categoryId: number]: ProductData[]
-  }>([])
+  const menu = getMenu(menuId)
+  const menuProductsRaw = getProductsByMenu(menuId)
+
+  const menuProducts = useMemo<ProductData[]>(
+    () => menuProductsRaw.map(toProductData),
+    [menuProductsRaw]
+  )
+
+  const groupedProducts = useMemo<{ [categoryId: number]: ProductData[] }>(
+    () => {
+      const grouped: { [categoryId: number]: ProductData[] } = {}
+      menuProducts.forEach(product => {
+        const categoryId = product.category_id
+        if (!grouped[categoryId]) grouped[categoryId] = []
+        grouped[categoryId].push(product)
+      })
+      return grouped
+    },
+    [menuProducts]
+  )
 
   // Sheet
   const [showSheet, setShowSheet] = useState(false)
@@ -74,11 +93,9 @@ export default function Menu({
 
   const addToCart = useCallback(
     (product: ProductData) => {
-      // Update cart
       const updatedCart = [...cart, product]
       setCart(updatedCart)
 
-      // Update quantities
       const productId = product.id
       const updatedQuantities = { ...productQuantities }
       updatedQuantities[productId] = (updatedQuantities[productId] || 0) + 1
@@ -89,10 +106,8 @@ export default function Menu({
 
   const removeFromCart = useCallback(
     (product: ProductData) => {
-      // Update cart
       const updatedCart = [...cart]
 
-      // Update quantities
       const productId = product.id
       const updatedQuantities = { ...productQuantities }
       if (updatedQuantities[productId] > 0) {
@@ -121,24 +136,6 @@ export default function Menu({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cart])
 
-  const loadMenu = useCallback(async (name: string) => {
-    const products = (await import(`@/constants/menus/${name}.json`))
-      .default as ProductData[]
-    const _groupedProducts: {
-      [categoryId: number]: ProductData[]
-    } = {}
-    products.forEach(product => {
-      const categoryId = product.category_id
-      if (!_groupedProducts[categoryId]) {
-        _groupedProducts[categoryId] = []
-      }
-      _groupedProducts[categoryId].push(product)
-    })
-
-    setGroupedProducts(_groupedProducts)
-    setMenuProducts(products)
-  }, [])
-
   const handleClearCart = useCallback(() => {
     setCart([])
     setProductQuantities({})
@@ -154,7 +151,6 @@ export default function Menu({
     if (amount <= 0) return
 
     const order = generateOrderEvent!()
-    // console.info('Publishing order')
     publish!(order).catch(e => {
       console.warn('Error publishing order')
       console.warn(e)
@@ -166,17 +162,18 @@ export default function Menu({
 
   useEffect(() => {
     clearOrder()
-    loadMenu(pageName)
+    setCart([])
+    setProductQuantities({})
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pageName])
-
-  useEffect(() => {}, [])
+  }, [menuId])
 
   useEffect(() => {
     setAmount(getTotalPrice())
     setProducts(aggregateProducts(cart))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [productQuantities, getTotalPrice])
+
+  const pageTitle = menu?.name ?? 'Menú'
 
   return (
     <>
@@ -185,30 +182,46 @@ export default function Menu({
       </Navbar>
       <Container size="small">
         <Divider y={24} />
-        <Flex direction="column" gap={24}>
-          {categories.map(
-            category =>
-              groupedProducts[category.id] && (
-                <Flex key={category.id} direction="column">
-                  <Text size="small" color={theme.colors.gray50}>
-                    {category.name}
-                  </Text>
-                  <Flex direction="column">
-                    {groupedProducts[category.id]?.map(product => (
-                      <Product
-                        key={product.id}
-                        data={product}
-                        onAddToCart={() => addToCart(product)}
-                        quantityInCart={productQuantities[product.id] || 0}
-                        onRemoveOne={() => removeFromCart(product)}
-                        onAddOne={() => addToCart(product)}
-                      />
-                    ))}
+        {!menu ? (
+          <Flex direction="column" gap={8} align="center">
+            <Text>Este menú no existe.</Text>
+            <Text size="small" color={theme.colors.gray50}>
+              Creá uno desde Settings → Catálogo.
+            </Text>
+          </Flex>
+        ) : menuProducts.length === 0 ? (
+          <Flex direction="column" gap={8} align="center">
+            <Text>No hay productos en este menú.</Text>
+            <Text size="small" color={theme.colors.gray50}>
+              Agregá productos desde Settings → Catálogo.
+            </Text>
+          </Flex>
+        ) : (
+          <Flex direction="column" gap={24}>
+            {categories.map(
+              category =>
+                groupedProducts[category.id] && (
+                  <Flex key={category.id} direction="column">
+                    <Text size="small" color={theme.colors.gray50}>
+                      {category.name}
+                    </Text>
+                    <Flex direction="column">
+                      {groupedProducts[category.id]?.map(product => (
+                        <Product
+                          key={product.id}
+                          data={product}
+                          onAddToCart={() => addToCart(product)}
+                          quantityInCart={productQuantities[product.id] || 0}
+                          onRemoveOne={() => removeFromCart(product)}
+                          onAddOne={() => addToCart(product)}
+                        />
+                      ))}
+                    </Flex>
                   </Flex>
-                </Flex>
-              )
-          )}
-        </Flex>
+                )
+            )}
+          </Flex>
+        )}
         <Divider y={64} />
         {cart.length > 0 && (
           <FooterCart>
@@ -224,11 +237,7 @@ export default function Menu({
                 </Button>
               </div>
               <Flex>
-                <Button
-                  // color="secondary"
-                  variant="bezeled"
-                  onClick={() => setShowSheet(true)}
-                >
+                <Button variant="bezeled" onClick={() => setShowSheet(true)}>
                   Ver carrito
                 </Button>
               </Flex>
