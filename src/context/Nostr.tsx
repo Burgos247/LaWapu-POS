@@ -41,7 +41,7 @@ const relays = [
   NOSTR_RELAY,
   'wss://relay.damus.io',
   'wss://nostr-pub.wellorder.net'
-]
+].filter(Boolean)
 
 // Context
 const ndk = new NDK({
